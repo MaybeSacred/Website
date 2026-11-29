@@ -52,6 +52,8 @@ let funLinks = [
 ]
 let mainLinks = [
     Paths.home, "Home"
+    Paths.``pi-website``, "Smart Home"
+    Paths.``pi-website-libraries``, "Smart Home Library"
     Paths.``qr-generator``, "QR Generator"
     Paths.resume, "Resume"
     //Paths.articles, "Articles"
@@ -93,7 +95,7 @@ let quoteBar () =
         ]
     ]
 
-let renderLinks links = [for url,link in links do yield! [div [class' "ml-2"] [a [href url; title' link; ] [RawText link]; br' ]]]
+let renderLinks links = [for url,link in links do yield! [div [class' "ms-2"] [a [href url; title' link; ] [RawText link]; br' ]]]
 
 let linkBar () = 
     let li header fullLink links =
@@ -118,10 +120,11 @@ let template { Title = title''; Content = content } =
             ``base`` [href Paths.``base``] []
             cssLink "bootstrap.min.css"
             cssLink "site.css"
+            script [ src "/site-theme.js"; ] []
             link [ attr "rel" "shortcut icon"; attr "type" "image/x-icon"; href "favicon.ico"; ]
         ]
         body [] [
-            header [class' "navbar navbar-expand-md navbar-dark bg-primary justify-content-between py-1"; ] [
+            header [class' "navbar navbar-expand-md bg-primary justify-content-between py-1"; attr "data-bs-theme" "dark"; ] [
                 div [class' "navbar-brand"; ] [
                     div [class' "row align-items-center p-0"] [
                         div [class' "col px-1 py-0"] [a [href domainName; title' "Home"] [img [src "logo.png"; class' "img-fluid"; attr "width" "48"; title' "Logo"]]]
@@ -132,23 +135,26 @@ let template { Title = title''; Content = content } =
                     div [ class' "navbar-nav"; ] [
                         a [ class' "nav-item nav-link";  href Paths.home; ] [
                             rawText "Home"                            
-                            span [ class' "sr-only"; ] [rawText "(current)"]
+                            span [ class' "visually-hidden"; ] [rawText "(current)"]
                         ]
                         a [ class' "nav-item nav-link";  href Paths.about; ] [rawText "About"]
                         a [ class' "nav-item nav-link";  href Paths.sitemap; ] [rawText "Site Map"]
                     ]
                 ]
-                form [ class' "form-inline"; ] [
-                    input [ class' "form-control mr-sm-2";  attr "type" "search";  attr "placeholder" "Search";  attr "aria-label" "Search"; ]
-                    button [ class' "btn btn-outline-info my-2 my-sm-0";  attr "type" "submit"; ] [rawText "Search"]
+                div [ class' "site-header-actions"; ] [
+                    button [ id' "site-theme-toggle"; class' "btn btn-outline-light"; attr "type" "button"; attr "aria-pressed" "false"; ] [rawText "Dark mode"]
+                    form [ class' "site-search"; attr "role" "search"; ] [
+                        input [ class' "form-control";  attr "type" "search";  attr "placeholder" "Search";  attr "aria-label" "Search"; ]
+                        button [ class' "btn btn-outline-info";  attr "type" "submit"; ] [rawText "Search"]
+                    ]
                 ]
-                button [ class' "navbar-toggler";  attr "type" "button";  attr "data-toggle" "collapse";  attr "data-target" "#navbarNavAltMarkup";  attr "aria-controls" "navbarNavAltMarkup";  attr "aria-expanded" "false";  attr "aria-label" "Toggle navigation"; ] [
+                button [ class' "navbar-toggler";  attr "type" "button";  attr "data-bs-toggle" "collapse";  attr "data-bs-target" "#navbarNavAltMarkup";  attr "aria-controls" "navbarNavAltMarkup";  attr "aria-expanded" "false";  attr "aria-label" "Toggle navigation"; ] [
                     span [ class' "navbar-toggler-icon"; ] []
                 ]
             ]
             div [ class' "container-fluid"; ] [
                 div [ class' "row"; ] [
-                    div [ class' "col-12 col-sm-3 col-xl-2 my-2 pl-2 pr-1"; ] [
+                    div [ class' "col-12 col-sm-3 col-xl-2 my-2 ps-2 pe-1"; ] [
                         ul [ class' "list-group list-group-flush"; ] [linkBar ()]
                     ]
                     div [ class' "col-12 col-sm-6 col-xl-8 my-3"; ] (
@@ -156,7 +162,7 @@ let template { Title = title''; Content = content } =
                         | Text s -> [rawText s]
                         | Nodes s -> s ()
                     )
-                    div [ class' "col-12 col-sm-3 col-xl-2 my-2 pl-1 pr-2"; ] <| quoteBar ()
+                    div [ class' "col-12 col-sm-3 col-xl-2 my-2 ps-1 pe-2"; ] <| quoteBar ()
                 ]
             ]
             footer [ class' "footer"; ] [
@@ -177,8 +183,6 @@ let template { Title = title''; Content = content } =
                     ]
                 ]
             ]
-            script [ src "https://code.jquery.com/jquery-3.3.1.slim.min.js"; attr "integrity" "sha384-q8i/X+965DzO0rT7abK41JStQIAqVgRVzpbzo5smXKp4YfRvH+8abtTE1Pi6jizo"; attr "crossorigin" "anonymous"; ] []
-            script [ src "https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.14.3/umd/popper.min.js"; attr "integrity" "sha384-ZMP7rVo3mIykV+2+9J3UJ46jBk0WLaUAdn689aCwoqbBJiSnjAK/l8WvCWPIPm49"; attr "crossorigin" "anonymous"; ] []
-            script [ src "https://stackpath.bootstrapcdn.com/bootstrap/4.1.2/js/bootstrap.min.js"; attr "integrity" "sha384-o+RDsa0aLu++PJvFqy8fFScvbHFLtbvScb8AjopnFD+iEQ7wo/CG0xlczd+2O/em"; attr "crossorigin" "anonymous"; ] []
+            script [ src "/bootstrap.bundle.min.js"; ] []
         ]
     ]

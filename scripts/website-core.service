@@ -1,0 +1,13 @@
+[Unit]
+Description=Website core
+After=network.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/var/nginx/core
+ExecStart=/usr/bin/dotnet /var/nginx/core/Server.dll --port 8080 --homefolder /var/nginx/public
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

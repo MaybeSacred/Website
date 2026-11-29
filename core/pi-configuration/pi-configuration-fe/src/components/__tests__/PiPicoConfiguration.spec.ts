@@ -16,9 +16,7 @@ const configuration = {
 describe('PiPicoConfiguration', () => {
   beforeEach(() => {
     vi.useFakeTimers()
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      json: async () => structuredClone(configuration),
-    }))
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response(JSON.stringify(configuration))))
   })
   afterEach(() => {
     vi.clearAllTimers()
@@ -43,6 +41,29 @@ describe('PiPicoConfiguration', () => {
     })
     await flushPromises()
     wrapper.unmount()
+  })
+
+  it('reports configuration failures and retries, and cancels reads when the device tab unmounts', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 503 }))
+    const wrapper = mount(PiPicoConfiguration, { props: { ipAddress: 'pi.local', exists: true } })
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain('HTTP 503')
+    await wrapper.findAll('button').find(button => button.text() === 'Retry configuration')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.find('#network-ssid').exists()).toBe(true)
+    wrapper.unmount()
+    let signal: AbortSignal | undefined
+    vi.mocked(fetch).mockImplementation((_url, options) => {
+      signal = options?.signal ?? undefined
+      return new Promise((_resolve, reject) => {
+        signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+      })
+    })
+    const pending = mount(PiPicoConfiguration, { props: { ipAddress: 'pi.local', exists: true } })
+    pending.unmount()
+    await flushPromises()
+    expect(signal?.aborted).toBe(true)
   })
 
   it('sends numeric edits and boolean switches while preserving partial-update payloads', async () => {

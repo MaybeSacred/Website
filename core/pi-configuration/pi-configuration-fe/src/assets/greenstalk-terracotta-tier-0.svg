@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 110" fill="none" role="img" aria-labelledby="title description">
+  <title id="title">Terracotta GreenStalk planting tier, zero-degree side view</title>
+  <desc id="description">One detached planting tier, with a central front pocket and two side pockets.</desc>
+  <g transform="translate(0 14)" stroke="#824326" stroke-width="3" stroke-linejoin="round">
+    <path d="M30 0H210L199 66Q196 76 184 76H56Q44 76 41 66Z" fill="#b96138"/>
+    <path d="M30 0H79L88 62Q89 74 75 76H56Q44 76 41 66Z" fill="#d77e4d"/>
+    <path d="M161 0H210L199 66Q196 76 184 76H165Q151 74 152 62Z" fill="#d77e4d"/>
+    <path d="M73 0H167L154 68Q152 80 139 80H101Q88 80 86 68Z" fill="#e69562"/>
+    <path d="M30 0H210M76 5H164" stroke="#f3bb91"/>
+  </g>
+</svg>

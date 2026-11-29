@@ -49,13 +49,13 @@ describe('ProvisionDeviceDialog', () => {
     expect(wrapper.get('#provision-device').classes()).toContain('form-select')
     expect(wrapper.get('#provision-mac').classes()).toContain('form-control')
     expect(wrapper.get('button[type="submit"]').classes()).toContain('btn-primary')
-    expect(fetch).toHaveBeenCalledWith('http://localhost:8000/devices/')
+    expect(fetch).toHaveBeenCalledWith('/api/devices/')
     await wrapper.get('#provision-device').setValue('device-id')
     await wrapper.get('#provision-mac').setValue(' AA:BB:CC:DD:EE:FF ')
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(fetch).toHaveBeenLastCalledWith(
-      'http://localhost:8000/devices/Sensor%20%2F%20one/provision',
+      '/api/devices/Sensor%20%2F%20one/provision',
       {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ mac_address: 'AA:BB:CC:DD:EE:FF', home_object_id: 'home-id' }),

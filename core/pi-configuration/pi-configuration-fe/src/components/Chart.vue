@@ -78,7 +78,7 @@ const colorStringFromMac = (macAddress: string) => {
 const transformedData = ref<Record<string, [date: Date, temperature: number, humidity: number][]>>({});
 
 const fetchAndUpdate = async (macAddress: string) => {
-  const data = await fetch(`http://192.168.1.193:8000/data-ingestion/${macAddress}?min_hours_ago=0&max_hours_ago=72`)
+  const data = await fetch(`/api/data-ingestion/${macAddress}?min_hours_ago=0&max_hours_ago=72`)
   const envelop: Envelope[] = await data.json()
   const dataWithDate =
     envelop

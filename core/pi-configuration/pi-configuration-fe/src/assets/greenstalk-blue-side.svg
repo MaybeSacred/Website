@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 820" fill="none" role="img" aria-labelledby="title description">
+  <title id="title">Blue GreenStalk tower, exploded side view</title>
+  <desc id="description">A detached watering reservoir above seven separated planting tiers alternating between zero and thirty-degree views of the same component.</desc>
+  <defs>
+    <g id="tier-a" stroke="#153e50" stroke-width="3" stroke-linejoin="round">
+      <path d="M30 0H210L199 66Q196 76 184 76H56Q44 76 41 66Z" fill="#176381"/>
+      <path d="M30 0H79L88 62Q89 74 75 76H56Q44 76 41 66Z" fill="#207c9d"/>
+      <path d="M161 0H210L199 66Q196 76 184 76H165Q151 74 152 62Z" fill="#207c9d"/>
+      <path d="M73 0H167L154 68Q152 80 139 80H101Q88 80 86 68Z" fill="#238bad"/>
+      <path d="M30 0H210M76 5H164" stroke="#61b2c8"/>
+    </g>
+    <g id="tier-b" stroke="#153e50" stroke-width="3" stroke-linejoin="round">
+      <path d="M30 0H210L199 66Q196 76 184 76H56Q44 76 41 66Z" fill="#176381"/>
+      <path d="M43 0H121L109 67Q107 79 94 79H67Q54 79 52 67Z" fill="#238bad"/>
+      <path d="M119 0H197L188 67Q186 79 173 79H146Q133 79 131 67Z" fill="#238bad"/>
+      <path d="M30 0H210M47 5H117M123 5H193" stroke="#61b2c8"/>
+    </g>
+  </defs>
+  <path d="M51 34Q120 24 189 34L183 76H57Z" fill="#207c9d" stroke="#153e50" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M54 35H186" stroke="#61b2c8" stroke-width="3" stroke-linecap="round"/>
+  <use href="#tier-a" y="110"/>
+  <use href="#tier-b" y="210"/>
+  <use href="#tier-a" y="310"/>
+  <use href="#tier-b" y="410"/>
+  <use href="#tier-a" y="510"/>
+  <use href="#tier-b" y="610"/>
+  <use href="#tier-a" y="710"/>
+  <path d="M57 787V794M120 791V799M183 787V794" stroke="#153e50" stroke-width="6" stroke-linecap="round"/>
+</svg>

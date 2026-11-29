@@ -25,9 +25,9 @@ class GroupValidationTests(unittest.TestCase):
             for coordinates in invalid:
                 points = [{"x": x, "y": y, "z": 0} for x, y in coordinates]
                 for path, payload in (
-                    ("/groups/", {"name": "Invalid", "points": points}),
-                    (f"/groups/{uuid4()}", {"name": "Invalid", "points": points}),
-                    (f"/groups/{uuid4()}/update", {"points": points}),
+                    ("/api/groups/", {"name": "Invalid", "points": points}),
+                    (f"/api/groups/{uuid4()}", {"name": "Invalid", "points": points}),
+                    (f"/api/groups/{uuid4()}/update", {"points": points}),
                 ):
                     with self.subTest(points=points, path=path):
                         response = client.post(path, json=payload)

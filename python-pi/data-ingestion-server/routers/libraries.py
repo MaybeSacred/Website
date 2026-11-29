@@ -1,19 +1,27 @@
 from io import BytesIO
+import logging
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, UploadFile
+from fastapi import APIRouter, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response
 from PIL import Image, UnidentifiedImageError
+from pytesseract import TesseractNotFoundError
 from starlette.concurrency import run_in_threadpool
 
 from .. import library_data as storage
+from ..apple_vision import (
+    VisionUnavailableError, extract_page_result_from_bytes as extract_apple_page_result_from_bytes,
+)
+from ..ocr import extract_text_from_bytes
+from ..trocr import extract_page_result_from_bytes
 from ..domain.library import (
     Document, DocumentCreationDto, DocumentUpdateDto,
-    Library, LibraryCreationDto, LibraryDetail, LibraryUpdateDto,
+    Library, LibraryCreationDto, LibraryDetail, LibraryUpdateDto, ImagePreviewResult,
 )
 
 router = APIRouter(prefix="/libraries", tags=["libraries"])
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
+logger = logging.getLogger(__name__)
 
 
 def require_found[T](value: T | None, kind: str) -> T:
@@ -36,7 +44,8 @@ async def create_library(data: LibraryCreationDto) -> Library:
 async def read_library(library_id: UUID) -> LibraryDetail:
     library = require_found(await storage.read_library(library_id), "Library")
     return LibraryDetail(
-        **library.model_dump(), documents=await storage.read_documents(library_id)
+        id=library.id, name=library.name, creation_date=library.creation_date,
+        metadata=library.metadata, documents=await storage.read_documents(library_id)
     )
 
 
@@ -70,10 +79,12 @@ async def read_document(library_id: UUID, document_id: UUID) -> Document:
 
 @router.patch("/{library_id}/documents/{document_id}")
 async def update_document(
-    library_id: UUID, document_id: UUID, data: DocumentUpdateDto,
+    library_id: UUID, document_id: UUID, data: DocumentUpdateDto, request: Request,
 ) -> Document:
     return require_found(
-        await storage.update_document(library_id, document_id, data), "Document"
+        await storage.update_document(
+            library_id, document_id, data, updated_fields=set(await request.json())
+        ), "Document"
     )
 
 
@@ -98,11 +109,7 @@ def image_media_type(data: bytes) -> str:
     return media_type
 
 
-@router.put("/{library_id}/documents/{document_id}/image")
-async def upload_image(
-    library_id: UUID, document_id: UUID, image: UploadFile,
-) -> Document:
-    require_found(await storage.read_document(library_id, document_id), "Document")
+async def read_uploaded_image(image: UploadFile) -> tuple[bytes, str]:
     try:
         data = await image.read(MAX_IMAGE_BYTES + 1)
     finally:
@@ -110,8 +117,89 @@ async def upload_image(
     if len(data) > MAX_IMAGE_BYTES:
         raise HTTPException(status_code=413, detail="Image exceeds 10 MiB")
     media_type = await run_in_threadpool(image_media_type, data)
+    return data, media_type
+
+
+@router.post("/{library_id}/documents/{document_id}/image/preview")
+async def preview_image(
+    library_id: UUID, document_id: UUID, image: UploadFile,
+    rotation: int = Form(0),
+) -> ImagePreviewResult:
+    if rotation not in (-90, 0, 90, 180):
+        raise HTTPException(status_code=422, detail="Rotation must be -90, 0, 90, or 180")
+    require_found(await storage.read_document(library_id, document_id), "Document")
+    data, _ = await read_uploaded_image(image)
+    try:
+        ocr_text = await run_in_threadpool(extract_text_from_bytes, data, rotation=rotation)
+        detection = await run_in_threadpool(
+            extract_page_result_from_bytes, data, rotation=rotation
+        )
+    except TesseractNotFoundError as error:
+        logger.exception("Tesseract is unavailable for document %s", document_id)
+        raise HTTPException(status_code=503, detail="OCR service unavailable") from error
+    except (RuntimeError, OSError, ValueError, TypeError) as error:
+        logger.exception("OCR failed for document %s", document_id)
+        raise HTTPException(status_code=500, detail="Document OCR failed") from error
+    return ImagePreviewResult(ocr_text=ocr_text, detection=detection)
+
+
+@router.post("/{library_id}/documents/{document_id}/image/preview/apple")
+async def preview_apple_image(
+    library_id: UUID, document_id: UUID, image: UploadFile,
+    rotation: int = Form(0),
+) -> ImagePreviewResult:
+    return await _preview_apple_image(library_id, document_id, image, rotation=rotation)
+
+
+@router.post("/{library_id}/documents/{document_id}/image/preview/apple/easyocr")
+async def preview_easyocr_apple_image(
+    library_id: UUID, document_id: UUID, image: UploadFile,
+    rotation: int = Form(0),
+) -> ImagePreviewResult:
+    return await _preview_apple_image(
+        library_id, document_id, image, rotation=rotation, detect_regions=True
+    )
+
+
+async def _preview_apple_image(
+    library_id: UUID, document_id: UUID, image: UploadFile,
+    *, rotation: int, detect_regions: bool = False,
+) -> ImagePreviewResult:
+    if rotation not in (-90, 0, 90, 180):
+        raise HTTPException(status_code=422, detail="Rotation must be -90, 0, 90, or 180")
+    require_found(await storage.read_document(library_id, document_id), "Document")
+    data, _ = await read_uploaded_image(image)
+    try:
+        if detect_regions:
+            detection = await run_in_threadpool(
+                extract_apple_page_result_from_bytes, data, rotation=rotation, detect_regions=True
+            )
+        else:
+            detection = await run_in_threadpool(
+                extract_apple_page_result_from_bytes, data, rotation=rotation
+            )
+    except VisionUnavailableError as error:
+        logger.exception("Apple Vision is unavailable for document %s", document_id)
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    except (RuntimeError, OSError, ValueError, TypeError) as error:
+        logger.exception("Apple Vision OCR failed for document %s", document_id)
+        raise HTTPException(status_code=500, detail="Apple Vision OCR failed") from error
+    return ImagePreviewResult(ocr_text=detection["text"], detection=detection)
+
+
+@router.put("/{library_id}/documents/{document_id}/image")
+async def upload_image(
+    library_id: UUID, document_id: UUID, image: UploadFile, request: Request,
+    ocr_text: str | None = Form(None),
+) -> Document:
+    require_found(await storage.read_document(library_id, document_id), "Document")
+    data, media_type = await read_uploaded_image(image)
+    if ocr_text is None and "ocr_text" in await request.form():
+        ocr_text = ""
     return require_found(
-        await storage.write_document_image(library_id, document_id, data, media_type),
+        await storage.write_document_image(
+            library_id, document_id, data, media_type, ocr_text=ocr_text
+        ),
         "Document",
     )
 

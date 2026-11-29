@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from .metadata import Metadata
 from datetime import datetime
 from typing import Literal
 from uuid import UUID
@@ -30,3 +31,4 @@ class Device:
     name: str
     creation_date: datetime
     device_status: UnprovisionedDevice | ProvisionedDevice = Field(discriminator='case')
+    metadata: Metadata = field(default_factory=Metadata.now, kw_only=True)

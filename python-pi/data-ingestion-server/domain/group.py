@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from .metadata import Metadata
 from typing import Optional
 from uuid import UUID
 
@@ -33,3 +34,4 @@ class Group:
     name: str
     creation_date: Timestamp
     points: list[Vector3Dto]
+    metadata: Metadata = field(default_factory=Metadata.now, kw_only=True)

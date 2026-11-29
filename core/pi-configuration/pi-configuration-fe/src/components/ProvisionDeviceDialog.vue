@@ -22,7 +22,7 @@ const loadDevices = async () => {
   loading.value = true;
   errorMessage.value = '';
   try {
-    const response = await fetch('http://localhost:8000/devices/');
+    const response = await fetch('/api/devices/');
     if (!response.ok) throw new Error(`Unable to load devices (HTTP ${response.status}).`);
     devices.value = await response.json();
   } catch (error) {
@@ -55,7 +55,7 @@ const provision = async () => {
   errorMessage.value = '';
   try {
     const response = await fetch(
-      `http://localhost:8000/devices/${encodeURIComponent(device.name)}/provision`,
+      `/api/devices/${encodeURIComponent(device.name)}/provision`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

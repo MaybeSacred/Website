@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 110" fill="none" role="img" aria-labelledby="title description">
+  <title id="title">Terracotta GreenStalk planting tier, thirty-degree side view</title>
+  <desc id="description">The same detached planting tier rotated thirty degrees about its vertical axis, with two front pockets.</desc>
+  <g transform="translate(0 14)" stroke="#824326" stroke-width="3" stroke-linejoin="round">
+    <path d="M30 0H210L199 66Q196 76 184 76H56Q44 76 41 66Z" fill="#b96138"/>
+    <path d="M43 0H121L109 67Q107 79 94 79H67Q54 79 52 67Z" fill="#e69562"/>
+    <path d="M119 0H197L188 67Q186 79 173 79H146Q133 79 131 67Z" fill="#e69562"/>
+    <path d="M30 0H210M47 5H117M123 5H193" stroke="#f3bb91"/>
+  </g>
+</svg>

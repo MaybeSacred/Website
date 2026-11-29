@@ -1,0 +1,15 @@
+[Unit]
+Description=Website data ingestion API
+After=network.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/var/nginx/data-ingestion-server
+EnvironmentFile=/etc/website/data-ingestion.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/var/nginx/data-ingestion-server/.venv/bin/python -m uvicorn data_ingestion_server.main:app --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

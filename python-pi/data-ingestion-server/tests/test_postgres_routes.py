@@ -28,6 +28,7 @@ class StorageTests(unittest.IsolatedAsyncioTestCase):
         self.connection.__aenter__.return_value = self.connection
         self.cursor = self.connection.execute.return_value
         self.cursor.fetchall.return_value = []
+        self.cursor.fetchone.return_value = None
         self.connect_patch = patch.object(
             storage, "_connect", AsyncMock(return_value=self.connection)
         )
@@ -37,7 +38,8 @@ class StorageTests(unittest.IsolatedAsyncioTestCase):
     async def test_initialization_includes_devices_and_index(self):
         await storage.initialize_database()
         statements = "\n".join(
-            call.args[0] for call in self.connection.execute.await_args_list
+            call.args[0] if isinstance(call.args[0], str) else call.args[0].as_string()
+            for call in self.connection.execute.await_args_list
         )
         for expected in (
             "CREATE TABLE IF NOT EXISTS versions",
@@ -51,11 +53,11 @@ class StorageTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn(expected, statements)
         self.assertEqual(
             self.connection.execute.await_args.args[0],
-            "INSERT INTO versions (version) VALUES (1);",
+            "INSERT INTO versions (version) VALUES (13);",
         )
 
     async def test_initialization_skips_recorded_migrations(self):
-        self.cursor.fetchall.return_value = [{"version": 0}, {"version": 1}]
+        self.cursor.fetchall.return_value = [{"version": version} for version in range(14)]
         with (
             patch.object(storage, "migration_version_0", AsyncMock()) as migration,
             patch.object(storage, "migration_version_1", AsyncMock()) as library_migration,
@@ -69,7 +71,10 @@ class StorageTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(storage, "migration_version_0", AsyncMock()) as migration:
             await storage.initialize_database()
             migration.assert_not_awaited()
-        statements = "\n".join(call.args[0] for call in self.connection.execute.await_args_list)
+        statements = "\n".join(
+            call.args[0] if isinstance(call.args[0], str) else call.args[0].as_string()
+            for call in self.connection.execute.await_args_list
+        )
         self.assertIn("CREATE TABLE libraries", statements)
         self.assertIn("CREATE TABLE documents", statements)
         self.assertIn("ON DELETE CASCADE", statements)
@@ -129,6 +134,8 @@ class StorageTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(
                 values["source_date"], storage._as_datetime(data.source_date)
             )
+            values.update(created_date=envelope.metadata.created_date,
+                          last_updated_date=envelope.metadata.last_updated_date)
             self.cursor.fetchall.return_value = [values]
             result = (await storage.read_envelopes())[0]
             self.assertEqual(result.id, envelope.id)
@@ -155,6 +162,8 @@ class StorageTests(unittest.IsolatedAsyncioTestCase):
             device.device_status = status
             await storage.write_device(device)
             _, values = self.connection.execute.await_args.args
+            values.update(created_date=device.metadata.created_date,
+                          last_updated_date=device.metadata.last_updated_date)
             self.cursor.fetchone.return_value = values
             self.assertEqual(await storage.read_device(device.name), device)
             sql, params = self.connection.execute.await_args.args
@@ -218,7 +227,7 @@ class RouteTests(unittest.TestCase):
             with self.subTest(path=path), patch.object(
                 ingestion, "write_envelope", new_callable=AsyncMock
             ) as write:
-                response = self.client.post(f"/data-ingestion/{path}", json=data)
+                response = self.client.post(f"/api/data-ingestion/{path}", json=data)
                 self.assertEqual(response.status_code, 200)
                 self.assertIsNone(response.json())
                 write.assert_awaited_once()
@@ -231,45 +240,45 @@ class RouteTests(unittest.TestCase):
         with patch.object(ingestion, "read_envelopes", AsyncMock(return_value=[])) as read:
             for minimum, maximum in ((-1, 1), (0, -1), (5, 4), (0, 73)):
                 response = self.client.get(
-                    "/data-ingestion/mac",
+                    "/api/data-ingestion/mac",
                     params={"min_hours_ago": minimum, "max_hours_ago": maximum},
                 )
                 self.assertEqual(response.status_code, 400)
             read.assert_not_awaited()
-            self.assertEqual(self.client.get("/data-ingestion/mac").json(), [])
+            self.assertEqual(self.client.get("/api/data-ingestion/mac").json(), [])
             read.assert_awaited_once_with(
                 "mac", min_hours_ago=0, max_hours_ago=72,
                 event_type="ENVIRONMENT_SENSOR",
             )
             response = self.client.get(
-                "/data-ingestion/mac", params={"min_hours_ago": 3, "max_hours_ago": 75}
+                "/api/data-ingestion/mac", params={"min_hours_ago": 3, "max_hours_ago": 75}
             )
             self.assertEqual(response.status_code, 200)
             response = self.client.get(
-                "/data-ingestion/mac", params={"min_hours_ago": 0, "max_hours_ago": 0}
+                "/api/data-ingestion/mac", params={"min_hours_ago": 0, "max_hours_ago": 0}
             )
             self.assertEqual(response.status_code, 200)
 
     def test_all_envelopes_and_delete_routes(self):
         with patch.object(ingestion, "read_envelopes", AsyncMock(return_value=[])) as read:
-            self.assertEqual(self.client.get("/data-ingestion/").json(), [])
+            self.assertEqual(self.client.get("/api/data-ingestion/").json(), [])
             read.assert_awaited_once_with()
         with patch.object(ingestion, "delete_envelopes_before", AsyncMock()) as delete:
-            self.assertEqual(self.client.delete("/data-ingestion/").status_code, 200)
+            self.assertEqual(self.client.delete("/api/data-ingestion/").status_code, 200)
             delete.assert_awaited_once_with(datetime(2027, 1, 1, tzinfo=UTC))
 
     def test_device_creation_and_existing_device_error(self):
         with patch.object(devices, "get_device", AsyncMock(return_value=None)), patch.object(
             devices, "write_device", AsyncMock()
         ) as write:
-            self.assertEqual(self.client.post("/devices/new").status_code, 200)
+            self.assertEqual(self.client.post("/api/devices/new").status_code, 200)
             write.assert_awaited_once()
             assert write.await_args is not None
             self.assertEqual(write.await_args.args[0].device_status.case, "UNPROVISIONED")
         with patch.object(devices, "get_device", AsyncMock(return_value=object())), patch.object(
             devices, "write_device", AsyncMock()
         ) as write:
-            self.assertEqual(self.client.post("/devices/new").status_code, 400)
+            self.assertEqual(self.client.post("/api/devices/new").status_code, 400)
             write.assert_not_awaited()
 
     def test_device_reads_and_provisioning_preserve_identity(self):
@@ -284,34 +293,34 @@ class RouteTests(unittest.TestCase):
         ), patch.object(devices, "write_device", AsyncMock()) as write, patch.object(
             devices, "read_devices", AsyncMock(return_value=[device])
         ):
-            self.assertEqual(self.client.get("/devices/").json()[0]["id"], str(device.id))
+            self.assertEqual(self.client.get("/api/devices/").json()[0]["id"], str(device.id))
             self.assertEqual(
-                self.client.get("/devices/sensor").json()["device_status"],
+                self.client.get("/api/devices/sensor").json()["device_status"],
                 {"case": "UNPROVISIONED"},
             )
-            response = self.client.post("/devices/sensor/provision", json={
+            response = self.client.post("/api/devices/sensor/provision", json={
                 "mac_address": "mac", "home_object_id": str(home_id),
             })
             self.assertEqual(response.status_code, 200)
             write.assert_awaited_once_with(device)
             self.assertEqual((device.id, device.creation_date), identity)
             self.assertEqual(
-                self.client.get("/devices/sensor").json()["device_status"],
+                self.client.get("/api/devices/sensor").json()["device_status"],
                 {"case": "PROVISIONED", "mac_address": "mac", "home_object_id": str(home_id)},
             )
 
     def test_missing_device_and_home_object_errors(self):
         body = {"mac_address": "mac", "home_object_id": str(uuid4())}
         with patch.object(devices, "get_device", AsyncMock(return_value=None)):
-            self.assertEqual(self.client.get("/devices/missing").status_code, 404)
+            self.assertEqual(self.client.get("/api/devices/missing").status_code, 404)
             self.assertEqual(
-                self.client.post("/devices/missing/provision", json=body).status_code, 404
+                self.client.post("/api/devices/missing/provision", json=body).status_code, 404
             )
         with patch.object(devices, "get_device", AsyncMock(return_value=object())), patch.object(
             devices, "get_home_object_by_id", AsyncMock(return_value=None)
         ), patch.object(devices, "write_device", AsyncMock()) as write:
             self.assertEqual(
-                self.client.post("/devices/sensor/provision", json=body).status_code, 422
+                self.client.post("/api/devices/sensor/provision", json=body).status_code, 422
             )
             write.assert_not_awaited()
 
@@ -320,7 +329,7 @@ class RouteTests(unittest.TestCase):
             ingestion, "write_envelope", AsyncMock(side_effect=RuntimeError("offline"))
         ):
             with self.assertRaisesRegex(RuntimeError, "offline"):
-                self.client.post("/data-ingestion/heartbeat", json={
+                self.client.post("/api/data-ingestion/heartbeat", json={
                     "case": "HEARTBEAT", "mac_address": "mac",
                     "source_date": 1700000000, "ip_address": "127.0.0.1",
                 })
@@ -330,13 +339,13 @@ class PostgresIntegrationTests(PostgresTestCase):
     async def test_migration_version_is_recorded_once_and_skipped_on_restart(self):
         async with await storage._connect() as connection:
             cursor = await connection.execute("SELECT version FROM versions;")
-            self.assertEqual(await cursor.fetchall(), [{"version": 0}])
+            self.assertEqual(sorted(row["version"] for row in await cursor.fetchall()), list(range(14)))
         with patch.object(storage, "migration_version_0", AsyncMock()) as migration:
             await storage.initialize_database()
             migration.assert_not_awaited()
         async with await storage._connect() as connection:
             cursor = await connection.execute("SELECT version FROM versions;")
-            self.assertEqual(await cursor.fetchall(), [{"version": 0}])
+            self.assertEqual(sorted(row["version"] for row in await cursor.fetchall()), list(range(14)))
 
     async def test_existing_unversioned_database_is_adopted_without_data_loss(self):
         device = devices.Device(
@@ -345,17 +354,31 @@ class PostgresIntegrationTests(PostgresTestCase):
         )
         await storage.write_device(device)
         async with await storage._connect() as connection:
+            await connection.execute("DROP TABLE plants; ALTER TABLE home_objects DROP COLUMN definition_id; DROP TABLE home_object_definitions;")
+            await connection.execute("DROP TABLE plant_towers, documents, libraries; DROP FUNCTION valid_plant_tower_sections(JSONB);")
+            for table in ("devices", "envelopes", "groups", "home_objects"):
+                await connection.execute(storage.sql.SQL(
+                    "DROP TRIGGER metadata_timestamps ON {}; "
+                    "ALTER TABLE {} DROP COLUMN created_date, DROP COLUMN last_updated_date;"
+                ).format(storage.sql.Identifier(table), storage.sql.Identifier(table)))
+            await connection.execute("ALTER TABLE home_objects DROP COLUMN child_home_objects")
             await connection.execute("DROP TABLE versions;")
+            await connection.execute("DROP FUNCTION maintain_metadata();")
         await storage.initialize_database()
+        persisted = await storage.read_device(device.name)
+        assert persisted is not None
+        device.metadata = persisted.metadata
         self.assertEqual(await storage.read_devices(), [device])
         async with await storage._connect() as connection:
             cursor = await connection.execute("SELECT version FROM versions;")
-            self.assertEqual(await cursor.fetchall(), [{"version": 0}])
+            self.assertEqual(sorted(row["version"] for row in await cursor.fetchall()), list(range(14)))
 
     async def test_migration_failure_rolls_back_schema_and_version_record(self):
         async with await storage._connect() as connection:
             await connection.execute(
-                "DROP TABLE versions, devices, envelopes, groups, home_objects;"
+                "DROP TABLE plants, plant_towers, documents, libraries, versions, devices, envelopes, groups, home_objects, home_object_definitions; "
+                "DROP FUNCTION valid_plant_tower_sections(JSONB); "
+                "DROP FUNCTION maintain_metadata();"
             )
         migrate = storage.migration_version_0
 
@@ -377,7 +400,7 @@ class PostgresIntegrationTests(PostgresTestCase):
         await storage.initialize_database()
         async with await storage._connect() as connection:
             cursor = await connection.execute("SELECT version FROM versions;")
-            self.assertEqual(await cursor.fetchall(), [{"version": 0}])
+            self.assertEqual(sorted(row["version"] for row in await cursor.fetchall()), list(range(14)))
 
     async def test_device_provisioning_and_home_object_round_trip(self):
         now = datetime.now(UTC)
@@ -394,6 +417,11 @@ class PostgresIntegrationTests(PostgresTestCase):
         self.assertEqual(await storage.read_device("sensor"), device)
         device.device_status = devices.ProvisionedDevice("PROVISIONED", "mac", obj.id)
         await storage.write_device(device)
+        persisted = await storage.read_device(device.name)
+        assert persisted is not None
+        self.assertEqual(persisted.metadata.created_date, device.metadata.created_date)
+        self.assertGreater(persisted.metadata.last_updated_date, device.metadata.last_updated_date)
+        device.metadata = persisted.metadata
         self.assertEqual(await storage.read_devices(), [device])
 
     async def test_api_round_trip_against_postgres(self):
@@ -401,20 +429,20 @@ class PostgresIntegrationTests(PostgresTestCase):
             transport=httpx.ASGITransport(app=app), base_url="http://test"
         ) as client:
             home_id = str(uuid4())
-            response = await client.post(f"/home-objects/{home_id}", json={
+            response = await client.post(f"/api/home-objects/{home_id}", json={
                 "name": "room", "tags": [], "user_data": {},
                 "location": {"x": 0, "y": 0, "z": 0},
                 "orientation": {"x": 0, "y": 0, "z": 0, "w": 1},
             })
             self.assertEqual(response.status_code, 200)
-            self.assertEqual((await client.post("/devices/sensor")).status_code, 200)
-            original = (await client.get("/devices/sensor")).json()
-            self.assertEqual((await client.post("/devices/sensor")).status_code, 400)
-            response = await client.post("/devices/sensor/provision", json={
+            self.assertEqual((await client.post("/api/devices/sensor")).status_code, 200)
+            original = (await client.get("/api/devices/sensor")).json()
+            self.assertEqual((await client.post("/api/devices/sensor")).status_code, 400)
+            response = await client.post("/api/devices/sensor/provision", json={
                 "mac_address": "mac", "home_object_id": home_id,
             })
             self.assertEqual(response.status_code, 200)
-            provisioned = (await client.get("/devices/sensor")).json()
+            provisioned = (await client.get("/api/devices/sensor")).json()
             self.assertEqual(provisioned["id"], original["id"])
             self.assertEqual(provisioned["creation_date"], original["creation_date"])
             self.assertEqual(provisioned["device_status"]["home_object_id"], home_id)
@@ -424,12 +452,12 @@ class PostgresIntegrationTests(PostgresTestCase):
                 }),
                 ("heartbeat", {"case": "HEARTBEAT", "ip_address": "127.0.0.1"}),
             ):
-                response = await client.post(f"/data-ingestion/{path}", json={
+                response = await client.post(f"/api/data-ingestion/{path}", json={
                     **data, "mac_address": "mac", "source_date": 1700000000,
                 })
                 self.assertEqual(response.status_code, 200)
-            self.assertEqual(len((await client.get("/data-ingestion/")).json()), 2)
-            data = (await client.get("/data-ingestion/mac")).json()
+            self.assertEqual(len((await client.get("/api/data-ingestion/")).json()), 2)
+            data = (await client.get("/api/data-ingestion/mac")).json()
             self.assertEqual(len(data), 1)
             self.assertEqual(data[0]["data"]["case"], "ENVIRONMENT_SENSOR")
             self.assertEqual(data[0]["data"]["temperature"], 21)

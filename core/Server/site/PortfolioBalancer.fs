@@ -28,21 +28,20 @@ let ``react playground`` = {
         ] }
 
 let ``pi website`` = {
-    Title = "Pi Website"
+    Title = "Smart Home"
     Created = DateTime.Now
     Modified = DateTime(2026, 2, 14)
     Content = textify
         [
-            h2 [class' "text-center"] [rawText "Pi Config"]
+            link [
+                attr "rel" "stylesheet"
+                href "/dist/assets/smart-home.css"
+                flag "crossorigin"
+                ]
             script [
                 src "/dist/assets/index.js"
                 attr "type" "module"
                 flag "crossorigin"
                 ] []
-            // link [
-            //     attr "rel" "stylesheet"
-            //     attr "href" "/assets/index-DVB8kM4A.css"
-            //     flag "crossorigin"
-            //     ]
             div [id' "app"] []
         ] }

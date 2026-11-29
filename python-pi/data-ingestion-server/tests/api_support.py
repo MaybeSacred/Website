@@ -57,6 +57,14 @@ class PostgresTestCase(unittest.IsolatedAsyncioTestCase):
 
 
 class ApiTestCase(PostgresTestCase):
+    def assert_updated_record(self, actual: dict, expected: dict):
+        self.assertEqual(actual["metadata"]["created_date"], expected["metadata"]["created_date"])
+        self.assertGreaterEqual(
+            actual["metadata"]["last_updated_date"], expected["metadata"]["last_updated_date"]
+        )
+        expected["metadata"] = actual["metadata"]
+        self.assertEqual(actual, expected)
+
     async def asyncSetUp(self):
         await super().asyncSetUp()
         stack = AsyncExitStack()
@@ -70,11 +78,20 @@ class ApiTestCase(PostgresTestCase):
     async def create_home_object(self, name: str = "room") -> str:
         object_id = str(uuid4())
         response = await self.client.post(
-            f"/home-objects/{object_id}", json=home_object_payload(name)
+            f"/api/home-objects/{object_id}", json=home_object_payload(name)
         )
         self.assertEqual(response.status_code, 200, response.text)
         self.assertIsNone(response.json())
         return object_id
+
+    async def create_plant_record(self, name: str = "plant") -> dict:
+        home_id = await self.create_home_object(name)
+        response = await self.client.post("/api/plants/", json={
+            "home_object_id": home_id, "planted_date": "2026-03-01",
+            "expected_harvest_date": "2026-06-01",
+        })
+        self.assertEqual(response.status_code, 201, response.text)
+        return response.json()
 
 
 def home_object_payload(name: str = "room") -> dict:

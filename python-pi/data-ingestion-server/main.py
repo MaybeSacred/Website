@@ -6,8 +6,8 @@
 #     main()
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
-from .routers import data_ingestion, devices, groups, home_objects, libraries#, camera
+from fastapi import APIRouter, FastAPI
+from .routers import data_ingestion, devices, groups, home_objects, home_object_definitions, libraries, plant_towers, plants#, camera
 from fastapi.middleware.cors import CORSMiddleware
 from .postgres_data import initialize_database
 
@@ -23,6 +23,18 @@ origins = [
 ]
 
 tags_metadata = [
+    {
+        "name": "plants",
+        "description": "Plants linked to home objects, with planting and harvest dates.",
+    },
+    {
+        "name": "home-object-definitions",
+        "description": "Reusable home object descriptions, links, images, and map symbols.",
+    },
+    {
+        "name": "plant-towers",
+        "description": "Plant towers, sections, slots, and their existing plant associations.",
+    },
     {
         "name": "libraries",
         "description": "Libraries, document metadata, and uploaded images.",
@@ -53,7 +65,11 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     lifespan=lifespan,
-    openapi_tags=tags_metadata
+    openapi_tags=tags_metadata,
+    openapi_url="/api/openapi.json",
+    docs_url="/api/docs",
+    redoc_url="/api/redoc",
+    swagger_ui_oauth2_redirect_url="/api/docs/oauth2-redirect",
 )
 
 app.add_middleware(
@@ -64,22 +80,29 @@ app.add_middleware(
     allow_headers=["*"],           # Allows all headers
 )
 
-app.include_router(data_ingestion.router)
-app.include_router(devices.router)
-app.include_router(home_objects.router)
-app.include_router(groups.router)
-app.include_router(libraries.router)
+api = APIRouter(prefix="/api")
+api.include_router(data_ingestion.router)
+api.include_router(devices.router)
+api.include_router(home_objects.router)
+api.include_router(home_object_definitions.router)
+api.include_router(groups.router)
+api.include_router(libraries.router)
+api.include_router(plant_towers.router)
+api.include_router(plants.router)
 #app.include_router(camera.router)
 
 someData: dict[int, str] = {}
 
-@app.get("/")
+@api.get("/")
 async def root():
     return {"message": "Hello World"}
 
 # def Packet:
 #     { "value": str }
 
-@app.post("/items/{item_id}")
+@api.post("/items/{item_id}")
 async def addItem(item_id: int): #, data: { "value": str }
     return {"item_id": item_id} #someData[id]
+
+
+app.include_router(api)

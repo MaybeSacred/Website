@@ -13,6 +13,7 @@ describe('useTheme', () => {
     localStorage.clear()
     delete document.documentElement.dataset.theme
     delete document.documentElement.dataset.bsTheme
+    delete document.documentElement.dataset.siteThemeManaged
   })
 
   afterEach(() => {
@@ -57,5 +58,19 @@ describe('useTheme', () => {
     stubSystemDark(true)
     localStorage.setItem('theme', 'purple')
     expect((await loadTheme()).theme.value).toBe('dark')
+  })
+
+  it('uses the parent theme and follows parent header changes', async () => {
+    stubSystemDark(true)
+    document.documentElement.dataset.theme = 'light'
+    document.documentElement.dataset.siteThemeManaged = 'true'
+    const { theme } = await loadTheme()
+    expect(theme.value).toBe('light')
+    window.dispatchEvent(new CustomEvent('site-theme-change', { detail: 'dark' }))
+    await Promise.resolve()
+    expect(theme.value).toBe('dark')
+    expect(document.documentElement.dataset.bsTheme).toBe('dark')
+    window.dispatchEvent(new CustomEvent('site-theme-change', { detail: 'invalid' }))
+    expect(theme.value).toBe('dark')
   })
 })

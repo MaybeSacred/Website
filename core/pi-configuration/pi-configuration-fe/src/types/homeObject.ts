@@ -17,6 +17,7 @@ export interface HomeObjectCreationUpdateDto {
     user_data: Record<string, string>
     location: Vector3Dto
     orientation: QuaternionDto
+    definition_id?: string | null
 }
 
 export interface HomeObject {
@@ -27,4 +28,6 @@ export interface HomeObject {
     user_data: Record<string, string>
     location: Vector3Dto
     orientation: QuaternionDto
+    child_home_objects?: string[]
+    definition_id?: string | null
 }

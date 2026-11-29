@@ -31,6 +31,8 @@ let mainPages = [
     Paths.``all-fun-links``, AllLinks.``all-fun-links``
     Paths.``dev-random``, Core.``dev\random``
     Paths.``pi-website``, PortfolioBalancer.``pi website``
+    Paths.``pi-website`` + "/", PortfolioBalancer.``pi website``
+    Paths.``pi-website-libraries``, PortfolioBalancer.``pi website``
     Paths.articles, Articles.main
     Paths.articles + "/", Articles.main
     Paths.``404``, Core.``404``
@@ -67,6 +69,7 @@ let app =
             )
             for p, page in mainPages do
                 yield path p >=> logHit p >=> request (fun _ -> renderTemplateOK page)
+            yield pathRegex "^/pi-website/.*$" >=> request (fun _ -> renderTemplateOK PortfolioBalancer.``pi website``)
             yield path Paths.experimental >=> logHit Paths.experimental >=> Files.browseFileHome "experimental.html"
             yield pathRegex "(.*)\.(css|png|js|jpg|svg|pdf)" >=> Files.browseHome
         } |> List.ofSeq)
@@ -93,6 +96,9 @@ let main argv =
     let listening, server = startWebServerAsync conf app
     Async.Start (server, cts.Token)
     // just use concurrent queue, with blocking for backpressure
-    let p = Console.Read ()
-    cts.Cancel ()
+    Console.CancelKeyPress.Add(fun event ->
+        event.Cancel <- true
+        cts.Cancel ())
+    System.Runtime.Loader.AssemblyLoadContext.Default.add_Unloading(fun _ -> cts.Cancel ())
+    cts.Token.WaitHandle.WaitOne() |> ignore
     0 // return an integer exit code

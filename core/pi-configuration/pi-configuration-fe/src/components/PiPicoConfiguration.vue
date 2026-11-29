@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { onUnmounted, ref, watch } from 'vue';
 import { BButton, BCard, BFormCheckbox, BFormGroup, BFormInput } from 'bootstrap-vue-next';
 
 interface PiConfiguration {
@@ -44,29 +44,46 @@ const props = defineProps({
 
 const currentConfiguration = ref<PiConfiguration | null>(null);
 const currentRelayState = ref<boolean | null>(null);
+const configurationError = ref('');
+let configurationRequest: AbortController | undefined;
 
 const configChanges = ref<PiConfigurationChanges>(defaultConfigChanges);
 
-const fetchConfig = () => {
+const fetchConfig = async () => {
+  configurationRequest?.abort();
   const controller = new AbortController();
-  const signal = controller.signal;
-  fetch(`http://${props.ipAddress}/configuration`, {
-    method: 'GET',
-    signal
-  })
-  .then(res => res.json())
-  .then(json => {
+  configurationRequest = controller;
+  configurationError.value = '';
+  const timeout = window.setTimeout(() => controller.abort(), 5000);
+  try {
+    const response = await fetch(`http://${props.ipAddress}/configuration`, {
+      method: 'GET', signal: controller.signal
+    });
+    if (!response.ok) throw new Error(`Unable to load configuration (HTTP ${response.status}).`);
+    const json: PiConfiguration = await response.json();
+    if (configurationRequest !== controller || controller.signal.aborted) return;
+    if (!json?.general || !json.network || !json.logging) throw new Error('Invalid device configuration response.');
     currentConfiguration.value = json;
     configChanges.value = {
       general: {},
       network: {},
       logging: { enable_logging: json.logging.enable_logging }
     };
-  });
-  setTimeout(() => {
-    controller.abort();
-  }, 5000);
+  } catch (error) {
+    if (configurationRequest === controller) {
+      configurationError.value = controller.signal.aborted ? 'Configuration request timed out.'
+        : error instanceof Error ? error.message : 'Unable to load configuration.';
+    }
+  } finally {
+    window.clearTimeout(timeout);
+    if (configurationRequest === controller) configurationRequest = undefined;
+  }
 };
+onUnmounted(() => {
+  const request = configurationRequest;
+  configurationRequest = undefined;
+  request?.abort();
+});
 
 const postConfig = () => {
   fetch(`http://${props.ipAddress}/configuration`, {
@@ -108,6 +125,9 @@ watch( () => [props.ipAddress, props.exists], ([newIp, newExists], [oldIp, oldEx
   if (newExists) {
     fetchConfig();
   } else {
+    const request = configurationRequest;
+    configurationRequest = undefined;
+    request?.abort();
     currentConfiguration.value = null;
     configChanges.value = defaultConfigChanges;
   }
@@ -119,6 +139,8 @@ watch( () => [props.ipAddress, props.exists], ([newIp, newExists], [oldIp, oldEx
   <BCard class="my-3">
     <h2 class="h4">Pi @ {{ ipAddress }}</h2>
     <p v-if="!exists" class="alert alert-info mb-0">No configuration found for this IP address.</p>
+    <p v-if="configurationError" role="alert" class="alert alert-danger">{{ configurationError }}</p>
+    <BButton v-if="configurationError" type="button" variant="outline-primary" @click="fetchConfig">Retry configuration</BButton>
     <template v-if="exists">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
       <span class="text-body-secondary">Version: {{ currentConfiguration?.version }}</span>

@@ -12,6 +12,7 @@
     let ``dev-random`` = "/dev/random"
     let ``Jonny's Sober Rants`` = "/rants"
     let ``pi-website`` = "/pi-website"
+    let ``pi-website-libraries`` = "/pi-website/libraries"
     let ``all-programming-links`` = "/all-programming-links"
     let ``all-fun-links`` = "/all-fun-links"
     let ``portfolio-balancer`` = "/portfolio-balancer"

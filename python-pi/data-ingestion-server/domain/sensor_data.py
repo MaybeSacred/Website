@@ -2,7 +2,8 @@ from typing import Literal
 from datetime import datetime
 from pydantic import Field
 from uuid import UUID
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from .metadata import Metadata
 
 @dataclass
 class HeartbeatDataDto:
@@ -42,3 +43,4 @@ class Envelope:
     id: UUID
     date: datetime
     data: EnvironmentSensorDataDto | HeartbeatDataDto = Field(discriminator='case')
+    metadata: Metadata = field(default_factory=Metadata.now, kw_only=True)

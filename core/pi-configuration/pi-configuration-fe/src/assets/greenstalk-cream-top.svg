@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" fill="none" role="img" aria-labelledby="title description">
+  <title id="title">Soil-filled cream GreenStalk planter, top view</title>
+  <desc id="description">One continuous soil-filled six-pocket planter with shallow outer indentations and a small hollow central column. No internal braces or partitions.</desc>
+  <path d="M100 56
+    C112 24 132 24 160 24 C188 24 208 24 220 56
+    C254 51 264 68 278 92 C292 116 304 136 280 160
+    C304 184 292 204 278 228 C264 252 254 269 220 264
+    C208 296 188 296 160 296 C132 296 112 296 100 264
+    C66 269 56 252 42 228 C28 204 16 184 40 160
+    C16 136 28 116 42 92 C56 68 66 51 100 56Z"
+    fill="#65564a" stroke="#837c69" stroke-width="12" stroke-linejoin="round"/>
+  <path d="M100 56
+    C112 24 132 24 160 24 C188 24 208 24 220 56
+    C254 51 264 68 278 92 C292 116 304 136 280 160
+    C304 184 292 204 278 228 C264 252 254 269 220 264
+    C208 296 188 296 160 296 C132 296 112 296 100 264
+    C66 269 56 252 42 228 C28 204 16 184 40 160
+    C16 136 28 116 42 92 C56 68 66 51 100 56Z"
+    stroke="#eee8d8" stroke-width="8" stroke-linejoin="round"/>
+  <g stroke="#a3947f" stroke-width="3" stroke-linecap="round">
+    <path d="M141 47H144M178 64H181M113 86H116M204 99H207M74 112H77M246 119H249M53 148H56M103 155H106M212 154H215M265 179H268M70 200H73M126 199H129M183 211H186M229 228H232M110 245H113M154 268H157M186 248H189"/>
+  </g>
+  <circle cx="160" cy="160" r="11" fill="#eee8d8" stroke="#837c69" stroke-width="2"/>
+  <circle cx="160" cy="160" r="5" fill="#4d4137"/>
+</svg>
